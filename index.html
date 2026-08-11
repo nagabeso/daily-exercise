@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="毎日運動" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>毎日の運動</title>
+  <style>
+    :root{
+      --bg:#0b1020; --card:#151c2f; --card2:#101727; --text:#f8fafc;
+      --muted:#9aa4b2; --line:#273149; --accent:#7dd3fc; --ok:#86efac; --danger:#fca5a5;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:linear-gradient(180deg,#0b1020,#0e1528 40%,#0b1020);
+      color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif;
+      min-height:100vh;
+    }
+    .wrap{max-width:680px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom))}
+    h1{font-size:30px;margin:8px 0 4px}
+    .date{color:var(--muted);font-size:14px;margin-bottom:18px}
+    .summary{
+      background:rgba(21,28,47,.92); border:1px solid var(--line); border-radius:20px;
+      padding:18px; box-shadow:0 12px 30px rgba(0,0,0,.25); margin-bottom:16px;
+    }
+    .summary-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .pct{font-size:36px;font-weight:800}
+    .streak{font-size:14px;color:var(--muted);text-align:right}
+    .bar{height:10px;background:#222b42;border-radius:999px;overflow:hidden;margin-top:12px}
+    .bar > div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .25s}
+    .list{display:grid;gap:10px}
+    .task{
+      display:flex;align-items:center;gap:12px;background:rgba(21,28,47,.94);
+      border:1px solid var(--line);padding:14px;border-radius:16px;
+    }
+    .task.done{opacity:.72;background:rgba(16,23,39,.92)}
+    .check{
+      width:30px;height:30px;border-radius:50%;border:2px solid #64748b;display:grid;place-items:center;
+      flex:0 0 30px;cursor:pointer;user-select:none;font-weight:900;
+    }
+    .done .check{background:var(--ok);border-color:var(--ok);color:#062612}
+    .task-main{flex:1;min-width:0}
+    .task-title{font-size:17px;font-weight:700}
+    .task-sub{font-size:13px;color:var(--muted);margin-top:2px}
+    .done .task-title{text-decoration:line-through}
+    .smallbtn,.primary,.ghost,.danger{
+      border:0;border-radius:12px;padding:11px 14px;font-weight:700;cursor:pointer
+    }
+    .smallbtn{background:#222b42;color:var(--text);padding:8px 10px}
+    .primary{background:var(--accent);color:#082032}
+    .ghost{background:#222b42;color:var(--text)}
+    .danger{background:#3a1c25;color:var(--danger)}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+    .panel{
+      background:rgba(21,28,47,.94);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:16px
+    }
+    .panel h2{font-size:18px;margin:0 0 12px}
+    .formrow{display:grid;grid-template-columns:1fr 120px auto;gap:8px;margin-top:8px}
+    input{
+      width:100%;background:#0d1425;color:var(--text);border:1px solid var(--line);
+      border-radius:12px;padding:11px 12px;font-size:16px
+    }
+    .history{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+    .day{background:#121a2c;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
+    .day strong{display:block;font-size:12px}
+    .day span{font-size:11px;color:var(--muted)}
+    .empty{color:var(--muted);font-size:14px}
+    .footer{color:var(--muted);font-size:12px;text-align:center;margin-top:22px;line-height:1.6}
+    .hidden{display:none}
+    @media(max-width:520px){
+      .formrow{grid-template-columns:1fr 95px}
+      .formrow button{grid-column:1 / -1}
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>毎日の運動</h1>
+  <div id="date" class="date"></div>
+
+  <section class="summary">
+    <div class="summary-top">
+      <div>
+        <div class="pct" id="pct">0%</div>
+        <div id="count" class="date" style="margin:0">0 / 0 完了</div>
+      </div>
+      <div class="streak">🔥 連続達成<br><strong id="streak" style="font-size:22px;color:var(--text)">0日</strong></div>
+    </div>
+    <div class="bar"><div id="bar"></div></div>
+  </section>
+
+  <div id="tasks" class="list"></div>
+
+  <div class="actions">
+    <button class="primary" id="addToggle">＋ 運動を追加</button>
+    <button class="ghost" id="resetToday">今日をリセット</button>
+  </div>
+
+  <section id="addPanel" class="panel hidden">
+    <h2>運動を追加</h2>
+    <div class="formrow">
+      <input id="newName" placeholder="例：スクワット" />
+      <input id="newTarget" placeholder="例：20回" />
+      <button class="primary" id="addTask">追加</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>過去30日</h2>
+    <div id="history" class="history"></div>
+  </section>
+
+  <section class="panel">
+    <h2>設定</h2>
+    <div class="actions" style="margin-bottom:0">
+      <button class="ghost" id="editMode">項目を編集</button>
+      <button class="danger" id="clearAll">全データを消去</button>
+    </div>
+  </section>
+
+  <div class="footer">
+    データはこの端末内だけに保存されます。<br>
+    通信・アカウント登録・広告はありません。
+  </div>
+</div>
+
+<script>
+const KEY="dailyExerciseApp_v1";
+const defaultTasks=[
+  {id:crypto.randomUUID(),name:"スクワット",target:"20回"},
+  {id:crypto.randomUUID(),name:"腕立て伏せ",target:"10回"},
+  {id:crypto.randomUUID(),name:"腹筋",target:"20回"},
+  {id:crypto.randomUUID(),name:"プランク",target:"30秒"},
+  {id:crypto.randomUUID(),name:"かかと上げ",target:"30回"},
+  {id:crypto.randomUUID(),name:"ストレッチ",target:"5分"}
+];
+
+let state=load();
+let editing=false;
+
+function ymd(d=new Date()){
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,"0"), day=String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s && Array.isArray(s.tasks)) return s;
+  }catch(e){}
+  return {tasks:defaultTasks, checks:{}, history:{}};
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function ensureToday(){
+  const t=ymd();
+  if(!state.checks[t]) state.checks[t]={};
+  save();
+}
+function completePct(date){
+  const checks=state.checks[date]||{};
+  if(!state.tasks.length) return 0;
+  const done=state.tasks.filter(t=>checks[t.id]).length;
+  return Math.round(done/state.tasks.length*100);
+}
+function finalizePast(){
+  const today=ymd();
+  for(const date of Object.keys(state.checks)){
+    if(date<today && state.history[date]===undefined){
+      state.history[date]=completePct(date);
+    }
+  }
+  save();
+}
+function calcStreak(){
+  let streak=0;
+  let d=new Date();
+  if(completePct(ymd(d))<100) d.setDate(d.getDate()-1);
+  for(let i=0;i<3650;i++){
+    const key=ymd(d);
+    const pct = key===ymd() ? completePct(key) : (state.history[key] ?? completePct(key));
+    if(pct===100){streak++; d.setDate(d.getDate()-1)} else break;
+  }
+  return streak;
+}
+function render(){
+  ensureToday(); finalizePast();
+  const today=ymd();
+  const now=new Date();
+  document.getElementById("date").textContent =
+    now.toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+  const checks=state.checks[today]||{};
+  const done=state.tasks.filter(t=>checks[t.id]).length;
+  const pct=state.tasks.length?Math.round(done/state.tasks.length*100):0;
+  document.getElementById("pct").textContent=pct+"%";
+  document.getElementById("count").textContent=`${done} / ${state.tasks.length} 完了`;
+  document.getElementById("bar").style.width=pct+"%";
+  document.getElementById("streak").textContent=calcStreak()+"日";
+
+  const box=document.getElementById("tasks");
+  box.innerHTML="";
+  if(!state.tasks.length){
+    box.innerHTML='<div class="empty">運動項目がありません。「＋ 運動を追加」から登録してください。</div>';
+  }
+  state.tasks.forEach((t,idx)=>{
+    const isDone=!!checks[t.id];
+    const el=document.createElement("div");
+    el.className="task"+(isDone?" done":"");
+    el.innerHTML=`
+      <div class="check" role="button" aria-label="チェック">${isDone?"✓":""}</div>
+      <div class="task-main">
+        <div class="task-title">${esc(t.name)}</div>
+        <div class="task-sub">${esc(t.target||"")}</div>
+      </div>
+      ${editing?`<button class="smallbtn" data-edit="${idx}">編集</button><button class="smallbtn" data-del="${idx}">削除</button>`:""}
+    `;
+    el.querySelector(".check").onclick=()=>{
+      state.checks[today][t.id]=!state.checks[today][t.id];
+      save(); render();
+    };
+    box.appendChild(el);
+  });
+  if(editing){
+    box.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.edit, t=state.tasks[i];
+      const n=prompt("運動名",t.name); if(n===null) return;
+      const g=prompt("回数・時間",t.target||""); if(g===null) return;
+      t.name=n.trim()||t.name; t.target=g.trim(); save(); render();
+    });
+    box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.del;
+      if(confirm(`「${state.tasks[i].name}」を削除しますか？`)){
+        state.tasks.splice(i,1); save(); render();
+      }
+    });
+  }
+  renderHistory();
+}
+function renderHistory(){
+  const h=document.getElementById("history"); h.innerHTML="";
+  for(let i=29;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const key=ymd(d);
+    const pct=key===ymd()?completePct(key):(state.history[key] ?? completePct(key));
+    const el=document.createElement("div");
+    el.className="day";
+    const label=(d.getMonth()+1)+"/"+d.getDate();
+    const mark=pct===100?"✓":pct>0?`${pct}%`:"—";
+    el.innerHTML=`<strong>${label}</strong><span>${mark}</span>`;
+    h.appendChild(el);
+  }
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
+
+document.getElementById("addToggle").onclick=()=>document.getElementById("addPanel").classList.toggle("hidden");
+document.getElementById("addTask").onclick=()=>{
+  const n=document.getElementById("newName"), g=document.getElementById("newTarget");
+  if(!n.value.trim()) return alert("運動名を入力してください");
+  state.tasks.push({id:crypto.randomUUID(),name:n.value.trim(),target:g.value.trim()});
+  n.value=""; g.value=""; save(); render();
+};
+document.getElementById("resetToday").onclick=()=>{
+  if(confirm("今日のチェックをすべて外しますか？")){
+    state.checks[ymd()]={}; save(); render();
+  }
+};
+document.getElementById("editMode").onclick=()=>{
+  editing=!editing;
+  document.getElementById("editMode").textContent=editing?"編集を終了":"項目を編集";
+  render();
+};
+document.getElementById("clearAll").onclick=()=>{
+  if(confirm("運動項目と記録をすべて消去します。よろしいですか？")){
+    localStorage.removeItem(KEY); state={tasks:defaultTasks.map(x=>({...x,id:crypto.randomUUID()})),checks:{},history:{}}; save(); render();
+  }
+};
+
+ensureToday(); render();
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
